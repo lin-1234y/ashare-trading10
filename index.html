@@ -1,0 +1,860 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+    <title>iPhone 股票全效独立账本 v14.1-修正版</title>
+    <style>
+        :root {
+            --bg-color: #f2f2f7;
+            --card-bg: #ffffff;
+            --text-main: #1c1c1e;
+            --text-sub: #8e8e93;
+            --accent-green: #34c759;
+            --accent-red: #ff3b30;
+            --accent-blue: #007aff;
+            --border-color: #e5e5ea;
+        }
+        * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
+        body { font-family: -apple-system, BlinkMacSystemFont, sans-serif; color: var(--text-main); background-color: var(--bg-color); padding-bottom: 84px; font-size: 14px; }
+        
+        /* 顶部紧凑导航条 */
+        header { background: var(--card-bg); padding: 12px 16px; border-bottom: 1px solid var(--border-color); position: sticky; top: 0; z-index: 100; display: flex; justify-content: space-between; align-items: center; }
+        header h1 { font-size: 18px; font-weight: 700; letter-spacing: -0.5px; }
+        .header-btns { display: flex; gap: 6px; }
+        .btn-action { background: var(--bg-color); color: var(--accent-blue); border: none; padding: 6px 10px; border-radius: 8px; font-size: 12px; font-weight: 600; }
+        .btn-sync { background: var(--accent-blue); color: white; }
+        
+        /* 页面流状态机 */
+        .page { display: none; padding: 8px 4px; }
+        .page.active { display: block; }
+        
+        /* iPhone 卡片美学 */
+        .card { background: var(--card-bg); margin: 8px 12px; padding: 16px; border-radius: 14px; box-shadow: 0 1px 3px rgba(0,0,0,0.04); }
+        .card-title { font-size: 15px; font-weight: 700; margin-bottom: 12px; color: var(--text-main); display: flex; justify-content: space-between; align-items: center; }
+        
+        /* 1号页：极致总览网格 */
+        .grid-2x4 { display: grid; grid-template-columns: repeat(2, 1fr); gap: 16px 12px; }
+        .overview-box { display: flex; flex-direction: column; border-bottom: 1px solid #f2f2f7; padding-bottom: 8px; }
+        .overview-box .lbl { font-size: 11px; color: var(--text-sub); font-weight: 500; }
+        .overview-box .val { font-size: 19px; font-weight: 700; margin-top: 4px; letter-spacing: -0.5px; word-break: break-all; }
+        
+        /* 日历组件 */
+        .cal-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px; }
+        .cal-grid { display: grid; grid-template-columns: repeat(7, 1fr); gap: 4px; text-align: center; }
+        .cal-weekday { font-size: 11px; color: var(--text-sub); font-weight: 600; }
+        .cal-day-cell { background: #f8f8fa; border-radius: 6px; min-height: 44px; padding: 4px 1px; display: flex; flex-direction: column; justify-content: space-between; align-items: center; }
+        .cal-day-cell .num { font-size: 11px; font-weight: 600; }
+        .cal-day-cell .pnl { font-size: 9px; font-weight: 700; max-width: 100%; white-space: nowrap; overflow: hidden; }
+
+        /* 2号页：标准录入表单 */
+        .form-group { margin-bottom: 12px; }
+        .form-group label { display: block; font-size: 11px; color: var(--text-sub); margin-bottom: 4px; font-weight: 600; }
+        .form-group input, .form-group select { width: 100%; padding: 10px; border: 1px solid var(--border-color); border-radius: 8px; font-size: 14px; background: var(--bg-color); color: var(--text-main); }
+        .btn-submit { width: 100%; background: var(--accent-blue); color: white; border: none; padding: 12px; border-radius: 10px; font-size: 15px; font-weight: 600; margin-top: 8px; }
+
+        /* 3号页：独立持仓卡片 */
+        .stock-card { background: #f8f8fa; border-radius: 10px; padding: 12px; margin-bottom: 10px; }
+        .stock-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 6px; }
+        .stock-title { font-weight: 700; font-size: 15px; }
+        .stock-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px 4px; font-size: 12px; border-top: 1px solid var(--border-color); padding-top: 6px; }
+        .stock-item { display: flex; flex-direction: column; }
+        .stock-item span:first-child { color: var(--text-sub); font-size: 10px; }
+        .stock-item span:last-child { font-weight: 600; font-size: 12px; margin-top: 1px; }
+
+        /* 4-5号页：匹配队列与审计轨迹表格 */
+        .scroller { overflow-x: auto; -webkit-overflow-scrolling: touch; margin: 0 -16px; }
+        table { width: 100%; border-collapse: collapse; text-align: left; font-size: 13px; min-width: 100%; }
+        th, td { padding: 10px 8px; border-bottom: 1px solid var(--border-color); text-align: center; }
+        th { background: #f9f9f9; color: var(--text-sub); font-size: 11px; font-weight: 600; }
+        td:first-child, th:first-child { text-align: left; padding-left: 12px; }
+
+        /* 6号页：高级阶段统计 */
+        .stat-row { display: flex; justify-content: space-between; padding: 8px 0; border-bottom: 1px dashed var(--border-color); font-size: 13px; }
+        .stat-row span:first-child { color: var(--text-main); }
+        .stat-row span:last-child { font-weight: 600; }
+
+        /* 底栏 iOS 原生 TabBar 控制器 */
+        .tab-bar { position: fixed; bottom: 0; left: 0; right: 0; height: 64px; background: rgba(255,255,255,0.94); backdrop-filter: blur(20px); -webkit-backdrop-filter: blur(20px); border-top: 1px solid var(--border-color); display: flex; justify-content: space-around; padding-bottom: env(safe-area-inset-bottom); z-index: 999; }
+        .tab-item { display: flex; flex-direction: column; align-items: center; justify-content: center; color: var(--text-sub); border: none; background: none; width: 100%; height: 100%; }
+        .tab-item.active { color: var(--accent-blue); }
+        .tab-item icon { font-size: 18px; margin-bottom: 2px; }
+        .tab-item label { font-size: 10px; font-weight: 600; }
+
+        /* 配置弹窗 */
+        .modal-mask { display: none; position: fixed; top: 0; left: 0; right: 0; bottom: 0; background: rgba(0,0,0,0.4); z-index: 1000; justify-content: center; align-items: center; }
+        .modal { background: var(--card-bg); width: 92%; max-width: 380px; max-height: 80vh; border-radius: 14px; padding: 16px; display: flex; flex-direction: column; }
+        .modal-body { flex: 1; overflow-y: auto; margin-top: 10px; }
+        .base-stock-row { display: grid; grid-template-columns: 2fr 2fr 2fr 2fr auto; gap: 4px; align-items: center; margin-bottom: 6px; }
+        .base-stock-row input { width: 100%; padding: 6px 2px; border: 1px solid var(--border-color); border-radius: 4px; font-size: 11px; text-align: center; }
+
+        /* 工具微调样式 */
+        .up { color: var(--accent-red) !important; }
+        .down { color: var(--accent-green) !important; }
+        .neutral { color: var(--text-main) !important; }
+        .btn-mini-del { background: none; border: none; color: var(--accent-red); font-size: 12px; font-weight: 600; }
+    </style>
+</head>
+<body>
+
+    <!-- 全局状态顶栏 -->
+    <header>
+        <h1>交易核心账本 v14.1</h1>
+        <div class="header-btns">
+            <button class="btn-action" onclick="backupData()">📥备份</button>
+            <button class="btn-action" onclick="restoreData()">📤恢复</button>
+            <button class="btn-action" onclick="toggleConfigModal(true)">⚙️底仓</button>
+            <button class="btn-action btn-sync" onclick="syncPrices()">🔄同步</button>
+        </div>
+    </header>
+
+    <!-- ================= 页面1: 极致总览 ================= -->
+    <div id="page-overview" class="page active">
+        <div class="card">
+            <div class="card-title">宏观核心资产大盘</div>
+            <div class="grid-2x4">
+                <div class="overview-box"><span class="lbl">综合总资产 (今日)</span><span class="val" id="ov-total-asset">0.00</span></div>
+                <div class="overview-box"><span class="lbl">持股票总市值</span><span class="val" id="ov-stock-value">0.00</span></div>
+                <div class="overview-box"><span class="lbl">当前可用现金</span><span class="val" id="ov-cash">0.00</span></div>
+                <div class="overview-box"><span class="lbl">摩擦损耗税费</span><span class="val" id="ov-total-fee">0.00</span></div>
+                <div class="overview-box"><span class="lbl">当日总盈亏</span><span class="val" id="ov-today-pnl">0.00</span></div>
+                <div class="overview-box"><span class="lbl">综合总盈亏 (资产对冲)</span><span class="val" id="ov-total-pnl">0.00</span></div>
+                <div class="overview-box"><span class="lbl">综合收益率</span><span class="val" id="ov-pnl-rate">0.00%</span></div>
+                <div class="overview-box"><span class="lbl">实现匹配盈亏 (做T)</span><span class="val" id="ov-realized-pnl">0.00</span></div>
+            </div>
+        </div>
+        <div class="card">
+            <div class="cal-header">
+                <button class="btn-action" onclick="changeMonth(-1)">◀</button>
+                <strong id="cal-month-title">2026年05月</strong>
+                <button class="btn-action" onclick="changeMonth(1)">▶</button>
+            </div>
+            <div class="cal-grid" id="calendar-body"></div>
+        </div>
+    </div>
+
+    <!-- ================= 页面2: 新增交易 ================= -->
+    <div id="page-trade-input" class="page">
+        <div class="card">
+            <div class="card-title">登记成交流水单</div>
+            <div class="form-group">
+                <label>交易日期</label>
+                <input type="date" id="inp-date">
+            </div>
+            <div class="form-group">
+                <label>证券代码</label>
+                <input type="text" id="inp-code" placeholder="如 000792" onblur="fetchStockName(this.value)">
+            </div>
+            <div class="form-group">
+                <label>证券名称</label>
+                <input type="text" id="inp-name" placeholder="自动获取或手动填">
+            </div>
+            <div class="form-group">
+                <label>方向类型</label>
+                <select id="inp-type">
+                    <option value="买入">买入 (BUY)</option>
+                    <option value="卖出">卖出 (SELL)</option>
+                </select>
+            </div>
+            <div class="form-group">
+                <label>成交单价 (元)</label>
+                <input type="number" id="inp-price" step="0.01" placeholder="0.00">
+            </div>
+            <div class="form-group">
+                <label>成交数量 (股)</label>
+                <input type="number" id="inp-qty" step="100" placeholder="0">
+            </div>
+            <button class="btn-submit" onclick="submitTradeItem()">确认打包记账 ＋</button>
+        </div>
+    </div>
+
+    <!-- ================= 页面3: 持仓页 ================= -->
+    <div id="page-holdings" class="page">
+        <div class="card" style="margin-bottom:4px; padding:10px 16px;">
+            <div style="display:flex; justify-content:space-between; font-size:12px; color:var(--text-sub);">
+                <span>当前有效头寸明细</span>
+                <span>点击单价可手改</span>
+            </div>
+        </div>
+        <div id="holdings-list-container"></div>
+    </div>
+
+    <!-- ================= 页面4: 匹配页 ================= -->
+    <div id="page-fifo" class="page">
+        <div class="card">
+            <div class="card-title">🔗 周期独立交易匹配看板 (底仓已隔离)</div>
+            <div class="scroller">
+                <table id="fifo-table">
+                    <thead>
+                        <tr>
+                            <th>股票名称</th>
+                            <th>买入数量</th>
+                            <th>卖出数量</th>
+                            <th>已匹配</th>
+                            <th>未匹配</th>
+                            <th>已实现盈亏</th>
+                        </tr>
+                    </thead>
+                    <tbody></tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+
+    <!-- ================= 页面5: 交易流水 ================= -->
+    <div id="page-history" class="page">
+        <div class="card">
+            <div class="card-title">历史成交流水审计流</div>
+            <div class="scroller">
+                <table id="history-table">
+                    <thead>
+                        <tr>
+                            <th>日期</th>
+                            <th>代码/名称</th>
+                            <th>动作</th>
+                            <th>单价</th>
+                            <th>股数</th>
+                            <th>摩擦费</th>
+                            <th>操作</th>
+                        </tr>
+                    </thead>
+                    <tbody></tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+
+    <!-- ================= 页面6: 阶段统计 ================= -->
+    <div id="page-statistics" class="page">
+        <div class="card">
+            <div class="card-title">📊 交易做T胜率核算 (仅计流水匹配)</div>
+            <div class="stat-row"><span>平仓实现净盈亏笔数</span><span id="st-win-count" class="up">0 笔</span></div>
+            <div class="stat-row"><span>平仓割肉亏损笔数</span><span id="st-loss-count" class="down">0 笔</span></div>
+            <div class="stat-row"><span>闭环交易平仓胜率</span><span id="st-win-rate">0.00%</span></div>
+            <div class="stat-row"><span>单笔最大盈利分段</span><span id="st-max-win" class="up">0.00</span></div>
+            <div class="stat-row"><span>单笔最大亏损分段</span><span id="st-max-loss" class="down">0.00</span></div>
+        </div>
+        <div class="card">
+            <div class="card-title">⏳ 滚动自然月度账单轨迹</div>
+            <div class="scroller">
+                <table>
+                    <thead>
+                        <tr>
+                            <th>自然月份</th>
+                            <th>月度发生费用</th>
+                            <th>月度实现盈亏(FIFO)</th>
+                        </tr>
+                    </thead>
+                    <tbody id="stat-month-tbody"></tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+
+    <!-- iOS 原生底部导航控制器 -->
+    <nav class="tab-bar">
+        <button class="tab-item active" onclick="switchTab('overview')"><icon>📊</icon><label>总览</label></button>
+        <button class="tab-item" onclick="switchTab('trade-input')"><icon>➕</icon><label>新增</label></button>
+        <button class="tab-item" onclick="switchTab('holdings')"><icon>💼</icon><label>持仓</label></button>
+        <button class="tab-item" onclick="switchTab('fifo')"><icon>⛓️</icon><label>匹配</label></button>
+        <button class="tab-item" onclick="switchTab('history')"><icon>📜</icon><label>流水</label></button>
+        <button class="tab-item" onclick="switchTab('statistics')"><icon>📈</icon><label>统计</label></button>
+    </nav>
+
+    <!-- 底仓参数配置弹窗 -->
+    <div id="config-modal" class="modal-mask">
+        <div class="modal">
+            <div class="card-title">底层架构核心配置</div>
+            <div class="modal-body">
+                <div class="form-group"><label>初始现金核心头寸 (元)</label><input type="number" id="cfg-init-cash" value="100000"></div>
+                <div class="form-group"><label>券商佣金费率 (万分之几)</label><input type="number" id="cfg-comm-rate" value="1.35" step="0.01"></div>
+                <div class="form-group"><label>A股印花税率 (百分之几)</label><input type="number" id="cfg-stamp-rate" value="0.05" step="0.01"></div>
+                
+                <div style="font-weight:700; font-size:12px; color:var(--text-sub); margin:10px 0 6px 0;">原始底仓头寸数据</div>
+                <div id="base-stock-container"></div>
+                <div class="base-stock-row" style="background:#f2f2f7; padding:4px; border-radius:4px;">
+                    <input type="text" id="new-base-code" placeholder="代码" onblur="fetchBaseStockName(this.value)">
+                    <input type="text" id="new-base-name" placeholder="名称">
+                    <input type="number" id="new-base-qty" placeholder="股数">
+                    <input type="number" id="new-base-cost" placeholder="成本" step="0.01">
+                    <span></span>
+                </div>
+                <button class="btn-action" style="width:100%; margin-top:6px;" onclick="addBaseStockRow()">＋ 追加一条始发头寸底仓</button>
+            </div>
+            <button class="btn-submit" style="margin-top:10px;" onclick="closeAndSaveConfig()">应用并持久化配置</button>
+        </div>
+    </div>
+
+    <script>
+        let appData = {
+            config: { initCash: 100000, commRate: 1.35, stampRate: 0.05 },
+            baseStocks: [{ code: "000792", name: "盐湖股份", qty: 50000, cost: 15.50 }],
+            history: [],
+            prices: {},
+            dailySnapshots: {}
+        };
+
+        let calYear = 2026;
+        let calMonth = 4;
+
+        function formatNum(num) {
+            if (isNaN(num) || num === null || num === undefined) return "0.00";
+            return num.toLocaleString('zh-CN', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+        }
+
+        function switchTab(targetPageId) {
+            document.querySelectorAll('.page').forEach(p => p.classList.remove('active'));
+            document.querySelectorAll('.tab-item').forEach(t => t.classList.remove('active'));
+            document.getElementById(`page-${targetPageId}`).classList.add('active');
+            event.currentTarget.classList.add('active');
+            window.scrollTo(0,0);
+        }
+
+        function toggleConfigModal(show) {
+            if (show) renderBaseStockInputs();
+            document.getElementById('config-modal').style.display = show ? 'flex' : 'none';
+        }
+
+        function renderBaseStockInputs() {
+            const container = document.getElementById('base-stock-container');
+            container.innerHTML = "";
+            appData.baseStocks.forEach((stock, index) => {
+                const row = document.createElement('div');
+                row.className = "base-stock-row";
+                row.innerHTML = `
+                    <input type="text" value="${stock.code}" onchange="updateBaseStockField(${index}, 'code', this.value)">
+                    <input type="text" value="${stock.name}" onchange="updateBaseStockField(${index}, 'name', this.value)">
+                    <input type="number" value="${stock.qty}" onchange="updateBaseStockField(${index}, 'qty', this.value)">
+                    <input type="number" value="${stock.cost}" step="0.01" onchange="updateBaseStockField(${index}, 'cost', this.value)">
+                    <button class="btn-mini-del" onclick="removeBaseStockRow(${index})">🗑️</button>
+                `;
+                container.appendChild(row);
+            });
+        }
+
+        function updateBaseStockField(index, field, value) {
+            if (field === 'qty') appData.baseStocks[index][field] = parseInt(value) || 0;
+            else if (field === 'cost') appData.baseStocks[index][field] = parseFloat(value) || 0;
+            else appData.baseStocks[index][field] = value.trim();
+            saveData();
+        }
+
+        function removeBaseStockRow(index) {
+            appData.baseStocks.splice(index, 1);
+            renderBaseStockInputs();
+            saveData();
+        }
+
+        function addBaseStockRow() {
+            const code = document.getElementById('new-base-code').value.trim();
+            const name = document.getElementById('new-base-name').value.trim();
+            const qty = parseInt(document.getElementById('new-base-qty').value);
+            const cost = parseFloat(document.getElementById('new-base-cost').value);
+            if(!code || !name || isNaN(qty) || isNaN(cost)) { alert("请填齐数据"); return; }
+            appData.baseStocks.push({ code, name, qty, cost });
+            document.getElementById('new-base-code').value = "";
+            document.getElementById('new-base-name').value = "";
+            document.getElementById('new-base-qty').value = "";
+            document.getElementById('new-base-cost').value = "";
+            renderBaseStockInputs();
+            saveData();
+        }
+
+        function fetchBaseStockName(code) {
+            if(code.length !== 6) return;
+            const secid = (code.startsWith('6') || code.startsWith('688')) ? `1.${code}` : `0.${code}`;
+            const url = `https://push2.eastmoney.com/api/qt/stock/get?secid=${secid}&fields=f58,f43`;
+            const script = document.createElement('script');
+            const cb = `cb_base_${Date.now()}`;
+            window[cb] = function(res) {
+                if(res && res.data) {
+                    document.getElementById('new-base-name').value = res.data.f58;
+                    if(res.data.f43 !== "-") document.getElementById('new-base-cost').value = (res.data.f43 / 100).toFixed(2);
+                }
+                delete window[cb];
+                document.body.removeChild(script);
+            };
+            script.src = `${url}&cb=${cb}`;
+            document.body.appendChild(script);
+        }
+
+        function fetchStockName(code) {
+            if(code.length !== 6) return;
+            const secid = (code.startsWith('6') || code.startsWith('688')) ? `1.${code}` : `0.${code}`;
+            const url = `https://push2.eastmoney.com/api/qt/stock/get?secid=${secid}&fields=f58,f43`;
+            const script = document.createElement('script');
+            const cb = `cb_inp_${Date.now()}`;
+            window[cb] = function(res) {
+                if(res && res.data) {
+                    document.getElementById('inp-name').value = res.data.f58;
+                    if(!appData.prices[code] && res.data.f43 !== "-") document.getElementById('inp-price').value = (res.data.f43 / 100).toFixed(2);
+                }
+                delete window[cb];
+                document.body.removeChild(script);
+            };
+            script.src = `${url}&cb=${cb}`;
+            document.body.appendChild(script);
+        }
+
+        function closeAndSaveConfig() {
+            appData.config.initCash = parseFloat(document.getElementById('cfg-init-cash').value) || 0;
+            appData.config.commRate = parseFloat(document.getElementById('cfg-comm-rate').value) || 0;
+            appData.config.stampRate = parseFloat(document.getElementById('cfg-stamp-rate').value) || 0;
+            appData.baseStocks.forEach(s => { if(!appData.prices[s.code]) appData.prices[s.code] = s.cost; });
+            saveData();
+            toggleConfigModal(false);
+            calculateEngineCore();
+        }
+
+        function syncPrices() {
+            const codes = new Set([...appData.baseStocks.map(s => s.code), ...appData.history.map(h => h.code)]);
+            const codeArr = Array.from(codes);
+            if(codeArr.length === 0) return;
+            let comp = 0;
+            codeArr.forEach(code => {
+                const secid = (code.startsWith('6') || code.startsWith('688')) ? `1.${code}` : `0.${code}`;
+                const url = `https://push2.eastmoney.com/api/qt/stock/get?secid=${secid}&fields=f43`;
+                const script = document.createElement('script');
+                const cb = `sync_v14_${code}_${Date.now()}`;
+                window[cb] = function(res) {
+                    if(res && res.data && res.data.f43 !== "-") {
+                        appData.prices[code] = res.data.f43 / 100;
+                    }
+                    comp++;
+                    if(comp === codeArr.length) {
+                        const todayStr = new Date().toISOString().split('T')[0];
+                        const tempEngine = executeAccountingCore();
+                        appData.dailySnapshots[todayStr] = {
+                            totalAsset: tempEngine.totalAsset,
+                            todayPnL: tempEngine.todayPnL
+                        };
+                        saveData();
+                        alert("现价同步固化已完成！");
+                        calculateEngineCore();
+                    }
+                    delete window[cb];
+                    document.body.removeChild(script);
+                };
+                script.src = `${url}&cb=${cb}`;
+                document.body.appendChild(script);
+            });
+        }
+
+        function submitTradeItem() {
+            const date = document.getElementById('inp-date').value;
+            const code = document.getElementById('inp-code').value.trim();
+            const name = document.getElementById('inp-name').value.trim();
+            const type = document.getElementById('inp-type').value;
+            const price = parseFloat(document.getElementById('inp-price').value);
+            const qty = parseInt(document.getElementById('inp-qty').value);
+
+            if(!date || !code || !name || isNaN(price) || isNaN(qty)) { alert("表单项未填写完成"); return; }
+            
+            const volume = price * qty;
+            const commFee = Math.max(5, volume * (appData.config.commRate / 10000));
+            const stampFee = (type === "卖出") ? (volume * (appData.config.stampRate / 100)) : 0;
+            const totalFee = commFee + stampFee;
+
+            appData.history.unshift({ id: Date.now(), date, code, name, type, price, qty, fee: totalFee });
+            appData.prices[code] = price;
+            
+            saveData();
+            alert("记账成功！");
+
+            document.getElementById('inp-code').value = "";
+            document.getElementById('inp-name').value = "";
+            document.getElementById('inp-price').value = "";
+            document.getElementById('inp-qty').value = "";
+            
+            calculateEngineCore();
+            switchTab('overview');
+        }
+
+        function deleteHistoryItem(id) {
+            if(confirm("确定彻底删除这条对账流水吗？")) {
+                appData.history = appData.history.filter(x => x.id !== id);
+                saveData();
+                calculateEngineCore();
+            }
+        }
+
+        function editHoldPrice(code) {
+            const p = prompt(`人工修改代码 [${code}] 的当前结算价(元):`, appData.prices[code] || "");
+            if(p !== null && !isNaN(parseFloat(p))) {
+                appData.prices[code] = parseFloat(p);
+                saveData();
+                calculateEngineCore();
+            }
+        }
+
+        function saveData() { localStorage.setItem('iphone_stock_v14_multipage', JSON.stringify(appData)); }
+
+        function loadData() {
+            const local = localStorage.getItem('iphone_stock_v14_multipage');
+            if (local) {
+                try {
+                    const parsed = JSON.parse(local);
+                    if (parsed.config) appData.config = parsed.config;
+                    if (parsed.baseStocks) appData.baseStocks = parsed.baseStocks;
+                    if (parsed.history) appData.history = parsed.history;
+                    if (parsed.prices) appData.prices = parsed.prices;
+                    if (parsed.dailySnapshots) appData.dailySnapshots = parsed.dailySnapshots;
+                } catch(e){}
+            }
+            document.getElementById('inp-date').value = new Date().toISOString().split('T')[0];
+            const t = new Date();
+            calYear = t.getFullYear();
+            calMonth = t.getMonth();
+        }
+
+        // ========================================================
+        // 核心全新重构解耦清算核心
+        // ========================================================
+        function executeAccountingCore() {
+            let cash = appData.config.initCash;
+            let totalFee = 0;
+            let holdingMap = {};
+            
+            let monthMap = {}; 
+            let closedTrades = []; 
+
+            // 【重大修正：计算真正的原始总资产核心基准】
+            // 原始总资产必须包含：初始现金 + 所有底仓股票建仓时的原始总本金
+            let initialBaseStockValue = 0;
+            appData.baseStocks.forEach(s => {
+                initialBaseStockValue += s.qty * s.cost;
+                holdingMap[s.code] = { code: s.code, name: s.name, qty: s.qty, totalCost: s.qty * s.cost };
+            });
+            let initialTotalAsset = appData.config.initCash + initialBaseStockValue;
+
+            // 现金流与持仓股数演轨（按时间轴由远及近）
+            let reversed = [...appData.history].reverse();
+            reversed.forEach(h => {
+                totalFee += h.fee;
+                const mKey = h.date.substring(0, 7);
+                if(!monthMap[mKey]) monthMap[mKey] = { fee: 0, realizedPnL: 0 };
+                monthMap[mKey].fee += h.fee;
+
+                if (h.type === "买入") {
+                    cash -= (h.price * h.qty + h.fee);
+                    if(!holdingMap[h.code]) holdingMap[h.code] = { code: h.code, name: h.name, qty: 0, totalCost: 0 };
+                    holdingMap[h.code].qty += h.qty;
+                    holdingMap[h.code].totalCost += (h.price * h.qty + h.fee);
+                } else if (h.type === "卖出") {
+                    cash += (h.price * h.qty - h.fee);
+                    if(!holdingMap[h.code]) holdingMap[h.code] = { code: h.code, name: h.name, qty: 0, totalCost: 0 };
+                    holdingMap[h.code].qty -= h.qty;
+                    holdingMap[h.code].totalCost -= (h.price * h.qty - h.fee);
+                }
+            });
+
+            // 计算最新有效持仓总市值
+            let stockMarketValue = 0;
+            let rawHoldingList = [];
+            for(let code in holdingMap) {
+                let h = holdingMap[code];
+                let price = appData.prices[code] || (h.qty > 0 ? (h.totalCost / h.qty) : 0);
+                let mVal = h.qty * price;
+                stockMarketValue += mVal;
+
+                let bookPnL = h.qty > 0 ? (mVal - h.totalCost) : 0;
+                rawHoldingList.push({
+                    code: h.code, name: h.name, qty: h.qty,
+                    avgCost: h.qty > 0 ? (h.totalCost / h.qty) : 0,
+                    price: price, marketVal: mVal, bookPnL: bookPnL
+                });
+            }
+
+            // 【第一性原理公式锁定】
+            // 现在总资产 = 动态现金 + 最新现价股票市值
+            let totalAsset = cash + stockMarketValue;
+            // 综合总盈亏 = 现在总资产 - 原始总资产
+            let overallPnL = totalAsset - initialTotalAsset;
+            let pnlRate = initialTotalAsset > 0 ? (overallPnL / initialTotalAsset) * 100 : 0;
+
+            // 5. 异向 FIFO 匹配引擎 (保持不变，已隔离底仓干扰)
+            let matchingMap = {};
+            let globalTotalRealizedPnL = 0;
+
+            reversed.forEach(h => {
+                if (!matchingMap[h.code]) {
+                    matchingMap[h.code] = {
+                        code: h.code, name: h.name,
+                        totalBuyQty: 0, totalSellQty: 0,
+                        matchedQty: 0, realizedPnL: 0, queue: []
+                    };
+                }
+                let m = matchingMap[h.code];
+                const mKey = h.date.substring(0, 7);
+
+                if (h.type === "买入") m.totalBuyQty += h.qty;
+                else m.totalSellQty += h.qty;
+
+                let remainingQty = h.qty;
+                const currentFeePerShare = h.qty > 0 ? (h.fee / h.qty) : 0;
+
+                while (remainingQty > 0 && m.queue.length > 0 && m.queue[0].type !== h.type) {
+                    let head = m.queue[0];
+                    let matchQty = Math.min(remainingQty, head.qty);
+                    let allocatedFee = (currentFeePerShare * matchQty) + (head.feePerShare * matchQty);
+                    
+                    let roundProfit = 0;
+                    if (head.type === "卖出") {
+                        roundProfit = (head.price - h.price) * matchQty;
+                    } else {
+                        roundProfit = (h.price - head.price) * matchQty;
+                    }
+
+                    let netSliceProfit = roundProfit - allocatedFee;
+                    m.realizedPnL += netSliceProfit;
+                    m.matchedQty += matchQty;
+                    closedTrades.push(netSliceProfit);
+
+                    if (monthMap[mKey]) monthMap[mKey].realizedPnL += netSliceProfit;
+
+                    head.qty -= matchQty;
+                    remainingQty -= matchQty;
+                    if (head.qty === 0) m.queue.shift();
+                }
+
+                if (remainingQty > 0) {
+                    m.queue.push({
+                        type: h.type, price: h.price, qty: remainingQty,
+                        feePerShare: h.qty > 0 ? (h.fee / h.qty) : 0
+                    });
+                }
+            });
+
+            for(let code in matchingMap) {
+                globalTotalRealizedPnL += matchingMap[code].realizedPnL;
+            }
+
+            let todayStr = new Date().toISOString().split('T')[0];
+            let todayPnL = appData.dailySnapshots[todayStr] ? (appData.dailySnapshots[todayStr].todayPnL || 0) : 0;
+
+            return {
+                cash, totalFee, stockMarketValue, totalAsset, overallPnL, pnlRate,
+                totalRealizedPnL: globalTotalRealizedPnL, todayPnL,
+                rawHoldingList, matchingMap, closedTrades, monthMap
+            };
+        }
+
+        // ================= 各独立视窗分发渲染中心 =================
+        function calculateEngineCore() {
+            const engine = executeAccountingCore();
+
+            // ---------- 1. 总览页渲染 ----------
+            document.getElementById('ov-total-asset').innerText = formatNum(engine.totalAsset);
+            document.getElementById('ov-stock-value').innerText = formatNum(engine.stockMarketValue);
+            document.getElementById('ov-cash').innerText = formatNum(engine.cash);
+            document.getElementById('ov-total-fee').innerText = formatNum(engine.totalFee);
+            document.getElementById('ov-realized-pnl').innerText = formatNum(engine.totalRealizedPnL);
+            
+            const oPnL = document.querySelectorAll('#ov-total-pnl');
+            oPnL.forEach(el => {
+                el.innerText = formatNum(engine.overallPnL);
+                el.className = 'val ' + (engine.overallPnL >= 0 ? 'up' : 'down');
+            });
+
+            const oRate = document.getElementById('ov-pnl-rate');
+            oRate.innerText = engine.pnlRate.toFixed(2) + "%";
+            oRate.className = 'val ' + (engine.pnlRate >= 0 ? 'up' : 'down');
+
+            const oToday = document.getElementById('ov-today-pnl');
+            oToday.innerText = formatNum(engine.todayPnL);
+            oToday.className = 'val ' + (engine.todayPnL >= 0 ? 'up' : 'down');
+
+            // ---------- 3. 持仓页渲染 ----------
+            const holdContainer = document.getElementById('holdings-list-container');
+            holdContainer.innerHTML = "";
+            engine.rawHoldingList.forEach(s => {
+                if(s.qty === 0) return;
+                let ratio = engine.stockMarketValue > 0 ? (s.marketVal / engine.stockMarketValue) * 100 : 0;
+                
+                const card = document.createElement('div');
+                card.className = "stock-card";
+                card.innerHTML = `
+                    <div class="stock-header">
+                        <div><span class="stock-title">${s.name}</span> <small style="color:var(--text-sub);">${s.code}</small></div>
+                        <div class="${s.bookPnL >= 0 ? 'up' : 'down'}" style="font-weight:700;">${formatNum(s.bookPnL)}</div>
+                    </div>
+                    <div class="stock-grid">
+                        <div class="stock-item"><span>当前股数</span><span>${s.qty}</span></div>
+                        <div class="stock-item"><span>摊薄成本</span><span>${s.avgCost.toFixed(2)}</span></div>
+                        <div class="stock-item"><span>当前价格</span><span style="text-decoration:underline;" class="neutral" onclick="editHoldPrice('${s.code}')">${s.price.toFixed(2)}</span></div>
+                        <div class="stock-item"><span>现值市值</span><span>${formatNum(s.marketVal)}</span></div>
+                        <div class="stock-item"><span>市值占比</span><span style="color:var(--accent-blue);">${ratio.toFixed(1)}%</span></div>
+                        <div class="stock-item"><span>底仓属性</span><span style="color:var(--text-sub);">全局对冲</span></div>
+                    </div>
+                `;
+                holdContainer.appendChild(card);
+            });
+            if(holdContainer.innerHTML === "") {
+                holdContainer.innerHTML = `<div style="text-align:center; padding:30px; color:var(--text-sub);">当前未持有任何有效头寸</div>`;
+            }
+
+            // ---------- 4. 匹配页渲染 (完美对齐指定的六大列) ----------
+            const fifoTbody = document.querySelector('#fifo-table tbody');
+            fifoTbody.innerHTML = "";
+            
+            let hasMatchingData = false;
+            for(let code in engine.matchingMap) {
+                let m = engine.matchingMap[code];
+                let unmatchedQty = m.totalBuyQty - m.totalSellQty;
+                hasMatchingData = true;
+
+                const tr = document.createElement('tr');
+                tr.innerHTML = `
+                    <td><strong>${m.name}</strong><br><small style="color:var(--text-sub);">${m.code}</small></td>
+                    <td>${m.totalBuyQty}</td>
+                    <td>${m.totalSellQty}</td>
+                    <td>${m.matchedQty}</td>
+                    <td class="${unmatchedQty === 0 ? 'neutral' : (unmatchedQty > 0 ? 'up' : 'down')}"><strong>${unmatchedQty}</strong></td>
+                    <td class="${m.realizedPnL >= 0 ? 'up' : 'down'}"><strong>${formatNum(m.realizedPnL)}</strong></td>
+                `;
+                fifoTbody.appendChild(tr);
+            }
+            if(!hasMatchingData) {
+                fifoTbody.innerHTML = `<tr><td colspan="6" style="text-align:center; color:var(--text-sub); padding:20px;">当前周期内暂无新增成交流水匹配数据</td></tr>`;
+            }
+
+            // ---------- 5. 交易流水页渲染 ----------
+            const histTbody = document.querySelector('#history-table tbody');
+            histTbody.innerHTML = "";
+            appData.history.forEach(h => {
+                const tr = document.createElement('tr');
+                tr.innerHTML = `
+                    <td><small>${h.date.substring(5)}</small></td>
+                    <td><strong>${h.name}</strong><br><small style="color:var(--text-sub);">${h.code}</small></td>
+                    <td class="${h.type==='买入'?'up':'down'}"><strong>${h.type}</strong></td>
+                    <td>${h.price.toFixed(2)}</td>
+                    <td>${h.qty}</td>
+                    <td>${h.fee.toFixed(1)}</td>
+                    <td><button class="btn-mini-del" onclick="deleteHistoryItem(${h.id})">删</button></td>
+                `;
+                histTbody.appendChild(tr);
+            });
+
+            // ---------- 6. 阶段统计渲染 ----------
+            let wins = engine.closedTrades.filter(v => v > 0);
+            let losses = engine.closedTrades.filter(v => v < 0);
+            let winRate = engine.closedTrades.length > 0 ? (wins.length / engine.closedTrades.length) * 100 : 0;
+            let maxW = wins.length > 0 ? Math.max(...wins) : 0;
+            let maxL = losses.length > 0 ? Math.min(...losses) : 0;
+
+            document.getElementById('st-win-count').innerText = `${wins.length} 笔`;
+            document.getElementById('st-loss-count').innerText = `${losses.length} 笔`;
+            document.getElementById('st-win-rate').innerText = `${winRate.toFixed(1)}%`;
+            document.getElementById('st-max-win').innerText = `+${formatNum(maxW)}`;
+            document.getElementById('st-max-loss').innerText = `${formatNum(maxL)}`;
+
+            const monthTbody = document.getElementById('stat-month-tbody');
+            monthTbody.innerHTML = "";
+            let mKeys = Object.keys(engine.monthMap).sort().reverse();
+            mKeys.forEach(mk => {
+                const mData = engine.monthMap[mk];
+                const tr = document.createElement('tr');
+                tr.innerHTML = `
+                    <td><strong>${mk}</strong></td>
+                    <td style="color:var(--text-sub);">${mData.fee.toFixed(2)}</td>
+                    <td class="${mData.realizedPnL >= 0 ? 'up' : 'down'}"><strong>${formatNum(mData.realizedPnL)}</strong></td>
+                `;
+                monthTbody.appendChild(tr);
+            });
+            if(mKeys.length === 0) {
+                monthTbody.innerHTML = `<tr><td colspan="3" style="text-align:center; color:var(--text-sub);">暂无月度合并流账数据</td></tr>`;
+            }
+
+            renderCalendarComponent();
+        }
+
+        function renderCalendarComponent() {
+            document.getElementById('cal-month-title').innerText = `${calYear}年${String(calMonth + 1).padStart(2, '0')}月`;
+            const container = document.getElementById('calendar-body');
+            container.innerHTML = "";
+
+            const weeks = ['日', '一', '二', '三', '四', '五', '六'];
+            weeks.forEach(w => {
+                const div = document.createElement('div');
+                div.className = "cal-weekday";
+                div.innerText = w;
+                container.appendChild(div);
+            });
+
+            const firstDay = new Date(calYear, calMonth, 1);
+            const padding = firstDay.getDay();
+            const totalDays = new Date(calYear, calMonth + 1, 0).getDate();
+
+            for (let i = 0; i < padding; i++) {
+                const emp = document.createElement('div');
+                emp.className = "cal-day-cell";
+                emp.style.background = "transparent";
+                container.appendChild(emp);
+            }
+
+            for (let day = 1; day <= totalDays; day++) {
+                const dateStr = `${calYear}-${String(calMonth + 1).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
+                const cell = document.createElement('div');
+                cell.className = "cal-day-cell";
+
+                const n = document.createElement('span');
+                n.className = "num";
+                n.innerText = day;
+                cell.appendChild(n);
+
+                const snap = appData.dailySnapshots[dateStr];
+                const lbl = document.createElement('span');
+                lbl.className = "pnl";
+                if(snap) {
+                    let tp = snap.todayPnL || 0;
+                    lbl.innerText = (tp >= 0 ? "+" : "") + tp.toFixed(0);
+                    lbl.className = `pnl ${tp >= 0 ? 'up' : 'down'}`;
+                } else {
+                    lbl.innerText = "--";
+                    lbl.style.color = "#e5e5ea";
+                }
+                cell.appendChild(lbl);
+                container.appendChild(cell);
+            }
+        }
+
+        function changeMonth(dir) {
+            calMonth += dir;
+            if (calMonth < 0) { calMonth = 11; calYear--; }
+            if (calMonth > 11) { calMonth = 0; calYear++; }
+            calculateEngineCore();
+        }
+
+        function backupData() {
+            const str = JSON.stringify(appData);
+            const blob = new Blob([str], {type: "text/plain;charset=utf-8"});
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = `独立做T账本v14.1_${new Date().toISOString().split('T')[0]}.txt`;
+            a.click();
+            prompt("也可以直接复制此行文本另存备份：", str);
+        }
+
+        function restoreData() {
+            const str = prompt("请贴入你的备份文本：");
+            if(str) {
+                try {
+                    const parsed = JSON.parse(str);
+                    if(parsed.config) {
+                        appData = parsed;
+                        saveData();
+                        alert("恢复完成！");
+                        calculateEngineCore();
+                    }
+                } catch(e) { alert("解析错误，请输入有效账本串"); }
+            }
+        }
+
+        window.onload = function() {
+            loadData();
+            calculateEngineCore();
+        };
+    </script>
+</body>
+</html>
